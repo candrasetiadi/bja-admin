@@ -6,10 +6,11 @@ import Link from "@tiptap/extension-link";
 import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import TextAlign from "@tiptap/extension-text-align";
+import { useRef, useState } from "react";
 import {
   Bold, Italic, Underline as UnderlineIcon, Strikethrough,
   List, ListOrdered, Quote, Link as LinkIcon, Image as ImageIcon,
-  Minus, Undo, Redo, AlignLeft, AlignCenter, AlignRight,
+  Minus, Undo, Redo, AlignLeft, AlignCenter, AlignRight, Loader2,
 } from "lucide-react";
 
 interface Props {
@@ -48,6 +49,9 @@ function Divider() {
 }
 
 export function RichEditor({ value, onChange }: Props) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3, 4] } }),
@@ -76,10 +80,21 @@ export function RichEditor({ value, onChange }: Props) {
     editor!.chain().focus().setLink({ href: url }).run();
   }
 
-  function insertImage() {
-    const url = window.prompt("URL gambar:");
-    if (!url) return;
-    editor!.chain().focus().setImage({ src: url }).run();
+  async function handleImageFile(file: File) {
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const json = await res.json();
+      if (json.url) {
+        editor!.chain().focus().setImage({ src: json.url }).run();
+      } else {
+        alert(json.error ?? "Upload gagal");
+      }
+    } finally {
+      setUploading(false);
+    }
   }
 
   return (
@@ -149,9 +164,16 @@ export function RichEditor({ value, onChange }: Props) {
         <ToolbarBtn title="Tambah link" onClick={insertLink} active={editor.isActive("link")}>
           <LinkIcon size={14} />
         </ToolbarBtn>
-        <ToolbarBtn title="Tambah gambar" onClick={insertImage}>
-          <ImageIcon size={14} />
+        <ToolbarBtn title="Upload gambar" onClick={() => fileInputRef.current?.click()} active={uploading}>
+          {uploading ? <Loader2 size={14} className="animate-spin" /> : <ImageIcon size={14} />}
         </ToolbarBtn>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          className="hidden"
+          onChange={e => { const f = e.target.files?.[0]; if (f) handleImageFile(f); e.target.value = ""; }}
+        />
 
         <Divider />
 

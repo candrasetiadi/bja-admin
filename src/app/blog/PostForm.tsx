@@ -1,8 +1,8 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useState, useTransition, useRef } from "react";
 import { createPost, updatePost, deletePost } from "@/actions/blog";
 import { RichEditor } from "@/components/RichEditor";
-import { Trash2, X, Search } from "lucide-react";
+import { Trash2, X, Search, Upload, Loader2 } from "lucide-react";
 
 const CATEGORIES = ["Tips Pengiriman", "Info Cargo Laut", "Update Layanan", "Panduan Packing", "Berita & Promo", "Umum"];
 
@@ -135,6 +135,22 @@ export function PostForm({ post }: { post?: Post }) {
   const [content, setContent]             = useState(post?.content ?? "");
   const [pending, startTransition]        = useTransition();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
+  const coverFileRef = useRef<HTMLInputElement>(null);
+
+  async function handleCoverUpload(file: File) {
+    setCoverUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const json = await res.json();
+      if (json.url) setCover(json.url);
+      else alert(json.error ?? "Upload gagal");
+    } finally {
+      setCoverUploading(false);
+    }
+  }
 
   // SEO live state
   const [metaTitle,   setMetaTitle]   = useState(post?.meta_title   ?? "");
@@ -232,9 +248,28 @@ export function PostForm({ post }: { post?: Post }) {
           <p className={sectionTitle}>Cover</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className={labelClass}>URL Gambar Cover</label>
-              <input name="cover" value={cover} onChange={e => setCover(e.target.value)}
-                className={inputClass} placeholder="/blog/nama-gambar.jpg" />
+              <label className={labelClass}>Gambar Cover</label>
+              <div className="flex gap-2">
+                <input name="cover" value={cover} onChange={e => setCover(e.target.value)}
+                  className={inputClass} placeholder="URL atau upload gambar →" />
+                <button
+                  type="button"
+                  onClick={() => coverFileRef.current?.click()}
+                  disabled={coverUploading}
+                  className="shrink-0 inline-flex items-center gap-2 px-4 py-3 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-700 font-semibold text-sm rounded-xl border border-slate-200 transition-colors whitespace-nowrap"
+                >
+                  {coverUploading
+                    ? <><Loader2 size={14} className="animate-spin" /> Uploading...</>
+                    : <><Upload size={14} /> Upload</>}
+                </button>
+                <input
+                  ref={coverFileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  className="hidden"
+                  onChange={e => { const f = e.target.files?.[0]; if (f) handleCoverUpload(f); e.target.value = ""; }}
+                />
+              </div>
             </div>
             <div>
               <label className={labelClass}>Alt Text Cover</label>
@@ -243,8 +278,17 @@ export function PostForm({ post }: { post?: Post }) {
             </div>
           </div>
           {cover && (
-            <img src={cover} alt="" className="h-32 rounded-xl object-cover border border-slate-200 bg-slate-50"
-              onError={e => (e.currentTarget.style.display = "none")} />
+            <div className="relative w-fit">
+              <img src={cover} alt="" className="h-40 rounded-xl object-cover border border-slate-200 bg-slate-50"
+                onError={e => (e.currentTarget.style.display = "none")} />
+              <button
+                type="button"
+                onClick={() => setCover("")}
+                className="absolute top-2 right-2 w-6 h-6 bg-black/50 hover:bg-black/70 text-white rounded-full flex items-center justify-center transition-colors"
+              >
+                <X size={12} />
+              </button>
+            </div>
           )}
         </div>
 
